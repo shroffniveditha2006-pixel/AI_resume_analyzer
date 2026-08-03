@@ -1,14 +1,16 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Upload, FileText, X, Loader2, Sparkles } from "lucide-react";
+import { Upload, FileText, X, Loader2, Sparkles, Server } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import { resumeStore, analyzeResumeWithJD } from "@/services/resumeStore";
+import { javaApi } from "@/services/api";
 
 export const Route = createFileRoute("/dashboard/upload")({ component: UploadPage });
 
@@ -33,7 +35,6 @@ function UploadPage() {
     setFile(f);
     setProgress(0);
 
-    // Read plain text if TXT or extract file text
     const reader = new FileReader();
     reader.onload = (e) => {
       setFileText(typeof e.target?.result === "string" ? e.target.result : f.name);
@@ -54,22 +55,40 @@ function UploadPage() {
     if (jd.trim().length < 30) { toast.error("Paste a job description (at least 30 characters)"); return; }
     setAnalyzing(true);
 
-    await new Promise((r) => setTimeout(r, 1200));
+    try {
+      let analysisData;
 
-    // Perform analysis
-    const analysisData = analyzeResumeWithJD(file, fileText, jd);
-    const createdItem = resumeStore.addAnalysis(user?.id, analysisData);
+      if (javaApi.isConfigured()) {
+        toast.info("Analyzing with Java Spring Boot API...");
+        analysisData = await javaApi.analyzeResume(file, jd);
+      } else {
+        await new Promise((r) => setTimeout(r, 1000));
+        analysisData = analyzeResumeWithJD(file, fileText, jd);
+      }
 
-    setAnalyzing(false);
-    toast.success("Resume Analysis Complete!");
-    navigate({ to: "/dashboard/analysis", search: { id: createdItem.id } as never });
+      const createdItem = resumeStore.addAnalysis(user?.id, analysisData);
+
+      setAnalyzing(false);
+      toast.success("Resume Analysis Complete!");
+      navigate({ to: "/dashboard/analysis", search: { id: createdItem.id } as never });
+    } catch (err: any) {
+      setAnalyzing(false);
+      toast.error(err.message || "Failed to analyze resume.");
+    }
   };
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div>
-        <h1 className="font-display text-2xl font-bold sm:text-3xl">Analyze your resume</h1>
-        <p className="text-sm text-muted-foreground">Upload a resume and paste the job description to get your real ATS score.</p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="font-display text-2xl font-bold sm:text-3xl">Analyze your resume</h1>
+          <p className="text-sm text-muted-foreground">Upload a resume and paste the job description to get your real ATS score.</p>
+        </div>
+        {javaApi.isConfigured() && (
+          <Badge className="bg-primary/15 text-primary gap-1.5 py-1 px-3">
+            <Server className="h-3.5 w-3.5" /> Java Spring Boot API Active
+          </Badge>
+        )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
