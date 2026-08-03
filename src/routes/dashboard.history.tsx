@@ -1,6 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { FileText, Search, Eye, Trash2 } from "lucide-react";
+import { FileText, Search, Eye, Trash2, Upload } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -11,27 +11,43 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { RECENT_ANALYSES } from "@/constants/dummy";
+import { useAuth } from "@/context/AuthContext";
+import { resumeStore } from "@/services/resumeStore";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/dashboard/history")({ component: HistoryPage });
 
 function HistoryPage() {
+  const { user } = useAuth();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<string>("all");
+  const [analyses, setAnalyses] = useState(() => resumeStore.getAnalyses(user?.id));
+
+  const handleDelete = (id: string) => {
+    resumeStore.deleteAnalysis(user?.id, id);
+    setAnalyses(resumeStore.getAnalyses(user?.id));
+    toast.success("Analysis deleted");
+  };
 
   const rows = useMemo(() => {
-    return RECENT_ANALYSES.filter((r) =>
+    return analyses.filter((r) =>
       (r.fileName.toLowerCase().includes(q.toLowerCase()) || r.jobTitle.toLowerCase().includes(q.toLowerCase())) &&
       (filter === "all" || (filter === "high" ? r.atsScore >= 80 : filter === "mid" ? r.atsScore >= 60 && r.atsScore < 80 : r.atsScore < 60))
     );
-  }, [q, filter]);
+  }, [analyses, q, filter]);
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div>
-        <h1 className="font-display text-2xl font-bold sm:text-3xl">Resume History</h1>
-        <p className="text-sm text-muted-foreground">All your past analyses in one place.</p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="font-display text-2xl font-bold sm:text-3xl">Resume History</h1>
+          <p className="text-sm text-muted-foreground">All your past analyses in one place.</p>
+        </div>
+        <Button asChild className="bg-gradient-primary shadow-elegant">
+          <Link to="/dashboard/upload">
+            <Upload className="mr-2 h-4 w-4" /> Analyze New Resume
+          </Link>
+        </Button>
       </div>
 
       <Card>
@@ -56,8 +72,16 @@ function HistoryPage() {
           </div>
         </CardHeader>
         <CardContent>
-          {rows.length === 0 ? (
-            <div className="py-16 text-center text-sm text-muted-foreground">No analyses match your filters.</div>
+          {analyses.length === 0 ? (
+            <div className="py-16 text-center text-sm text-muted-foreground">
+              <p className="font-medium text-foreground text-base mb-1">No resumes analyzed yet</p>
+              <p className="mb-4">Upload a resume to start tracking your ATS history.</p>
+              <Button asChild variant="outline">
+                <Link to="/dashboard/upload">Upload Resume</Link>
+              </Button>
+            </div>
+          ) : rows.length === 0 ? (
+            <div className="py-16 text-center text-sm text-muted-foreground">No analyses match your search/filter parameters.</div>
           ) : (
             <div className="overflow-x-auto">
               <Table>
@@ -87,8 +111,14 @@ function HistoryPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" aria-label="View"><Eye className="h-4 w-4" /></Button>
-                        <Button variant="ghost" size="icon" aria-label="Delete" onClick={() => toast.success("Deleted")}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                        <Button asChild variant="ghost" size="icon" aria-label="View">
+                          <Link to="/dashboard/analysis" search={{ id: r.id } as never}>
+                            <Eye className="h-4 w-4" />
+                          </Link>
+                        </Button>
+                        <Button variant="ghost" size="icon" aria-label="Delete" onClick={() => handleDelete(r.id)}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))}

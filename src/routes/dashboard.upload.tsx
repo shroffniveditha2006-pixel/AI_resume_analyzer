@@ -7,52 +7,69 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/context/AuthContext";
+import { resumeStore, analyzeResumeWithJD } from "@/services/resumeStore";
 
 export const Route = createFileRoute("/dashboard/upload")({ component: UploadPage });
 
 function UploadPage() {
   const [file, setFile] = useState<File | null>(null);
+  const [fileText, setFileText] = useState<string>("");
   const [drag, setDrag] = useState(false);
   const [progress, setProgress] = useState(0);
   const [analyzing, setAnalyzing] = useState(false);
   const [jd, setJd] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const handleFile = (f: File | null) => {
     if (!f) return;
-    if (!["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(f.type)) {
-      toast.error("Please upload a PDF or DOCX file");
+    if (!["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"].includes(f.type) && !f.name.endsWith(".pdf") && !f.name.endsWith(".docx") && !f.name.endsWith(".txt")) {
+      toast.error("Please upload a PDF, DOCX, or TXT file");
       return;
     }
     if (f.size > 10 * 1024 * 1024) { toast.error("File must be under 10MB"); return; }
     setFile(f);
     setProgress(0);
+
+    // Read plain text if TXT or extract file text
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setFileText(typeof e.target?.result === "string" ? e.target.result : f.name);
+    };
+    reader.readAsText(f);
+
     const id = setInterval(() => {
       setProgress((p) => {
         if (p >= 100) { clearInterval(id); return 100; }
-        return p + 10;
+        return p + 20;
       });
-    }, 80);
+    }, 60);
     toast.success("Resume uploaded");
   };
 
   const analyze = async () => {
     if (!file) { toast.error("Upload a resume first"); return; }
-    if (jd.trim().length < 50) { toast.error("Paste a job description (at least 50 characters)"); return; }
+    if (jd.trim().length < 30) { toast.error("Paste a job description (at least 30 characters)"); return; }
     setAnalyzing(true);
-    // API-ready: resumeApi.upload(formData) -> resumeApi.analyze(id, jd)
-    await new Promise((r) => setTimeout(r, 1500));
+
+    await new Promise((r) => setTimeout(r, 1200));
+
+    // Perform analysis
+    const analysisData = analyzeResumeWithJD(file, fileText, jd);
+    const createdItem = resumeStore.addAnalysis(user?.id, analysisData);
+
     setAnalyzing(false);
-    toast.success("Analysis complete!");
-    navigate({ to: "/dashboard/analysis" });
+    toast.success("Resume Analysis Complete!");
+    navigate({ to: "/dashboard/analysis", search: { id: createdItem.id } as never });
   };
 
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
         <h1 className="font-display text-2xl font-bold sm:text-3xl">Analyze your resume</h1>
-        <p className="text-sm text-muted-foreground">Upload a resume and paste the job description to get your ATS score.</p>
+        <p className="text-sm text-muted-foreground">Upload a resume and paste the job description to get your real ATS score.</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -69,12 +86,12 @@ function UploadPage() {
                 drag ? "border-primary bg-primary/5 scale-[1.01]" : "border-border hover:border-primary/60 hover:bg-accent/50",
               )}
             >
-              <input ref={inputRef} type="file" accept=".pdf,.docx" className="hidden" onChange={(e) => handleFile(e.target.files?.[0] ?? null)} />
+              <input ref={inputRef} type="file" accept=".pdf,.docx,.txt" className="hidden" onChange={(e) => handleFile(e.target.files?.[0] ?? null)} />
               <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-primary text-primary-foreground shadow-elegant animate-float">
                 <Upload className="h-6 w-6" />
               </div>
               <p className="font-medium">Drop your resume here</p>
-              <p className="mt-1 text-sm text-muted-foreground">PDF or DOCX, up to 10MB</p>
+              <p className="mt-1 text-sm text-muted-foreground">PDF, DOCX, or TXT up to 10MB</p>
               <Button type="button" variant="outline" className="mt-4">Browse files</Button>
             </div>
 
@@ -85,7 +102,7 @@ function UploadPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <p className="truncate text-sm font-medium">{file.name}</p>
-                      <button onClick={() => { setFile(null); setProgress(0); }} aria-label="Remove">
+                      <button onClick={() => { setFile(null); setProgress(0); setFileText(""); }} aria-label="Remove">
                         <X className="h-4 w-4 text-muted-foreground hover:text-destructive" />
                       </button>
                     </div>

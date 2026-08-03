@@ -12,7 +12,7 @@ import {
 import { MarketingNav } from "@/components/MarketingNav";
 import { Footer } from "@/components/Footer";
 import { ScoreMeter } from "@/components/ScoreMeter";
-import { TESTIMONIALS, FAQS } from "@/constants/dummy";
+import { TESTIMONIALS, FAQS } from "@/constants/content";
 
 export const Route = createFileRoute("/")({
   component: Landing,

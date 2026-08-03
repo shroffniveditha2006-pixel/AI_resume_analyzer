@@ -72,8 +72,8 @@ function SettingsPage() {
           <CardDescription>Account-level preferences.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="space-y-1.5"><Label>Default target role</Label><Input defaultValue="Senior Full-Stack Engineer" /></div>
-          <div className="space-y-1.5"><Label>Time zone</Label><Input defaultValue="Asia/Kolkata" /></div>
+          <div className="space-y-1.5"><Label>Default target role</Label><Input placeholder="e.g. Software Engineer" /></div>
+          <div className="space-y-1.5"><Label>Time zone</Label><Input defaultValue={Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"} /></div>
           <Button onClick={() => toast.success("Account preferences saved")} className="bg-gradient-primary shadow-elegant">Save</Button>
         </CardContent>
       </Card>

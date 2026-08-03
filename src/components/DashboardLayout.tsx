@@ -15,6 +15,7 @@ import {
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/context/AuthContext";
 
 type NavItem = { to: string; label: string; icon: typeof LayoutDashboard; exact?: boolean };
 const navItems: NavItem[] = [
@@ -31,14 +32,25 @@ export function DashboardLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
+  const { user, signOut } = useAuth();
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await signOut();
     toast.success("Logged out successfully");
     navigate({ to: "/login" });
   };
 
   const isActive = (to: string, exact?: boolean) =>
     exact ? pathname === to : pathname === to || pathname.startsWith(to + "/");
+
+  const displayName = user?.user_metadata?.full_name || user?.email?.split("@")[0] || "User";
+  const displayEmail = user?.email || "";
+  const initials = displayName
+    .split(" ")
+    .map((n: string) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
 
   return (
     <div className="flex min-h-screen w-full bg-gradient-subtle">
@@ -102,14 +114,16 @@ export function DashboardLayout() {
               <DropdownMenuTrigger asChild>
                 <button className="flex items-center gap-2 rounded-full p-1 hover:bg-accent">
                   <Avatar className="h-8 w-8">
-                    <AvatarFallback className="bg-gradient-primary text-primary-foreground">AS</AvatarFallback>
+                    <AvatarFallback className="bg-gradient-primary text-primary-foreground">
+                      {initials || "U"}
+                    </AvatarFallback>
                   </Avatar>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel>
-                  <div className="font-medium">Aman Sharma</div>
-                  <div className="text-xs font-normal text-muted-foreground">aman@example.com</div>
+                  <div className="font-medium">{displayName}</div>
+                  <div className="text-xs font-normal text-muted-foreground">{displayEmail}</div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild><Link to="/dashboard/profile">Profile</Link></DropdownMenuItem>
